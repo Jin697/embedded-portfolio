@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IoT 设备管理平台 — Spring Boot 3.2 + MyBatis-Plus</title>
+<style>
+:root {
+  --bg: #0f1923; --card: #182230; --border: #243447;
+  --accent: #3b82f6; --accent-dim: #2563eb;
+  --text: #e2e8f0; --text-dim: #8899aa;
+  --green: #22c55e; --yellow: #eab308; --red: #ef4444;
+  --radius: 6px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--text); min-height: 100vh;
+}
+/* ── Sidebar ── */
+.sidebar {
+  position: fixed; top:0; left:0; width:200px; height:100vh;
+  background: var(--card); border-right:1px solid var(--border);
+  padding: 20px 0; z-index: 10;
+}
+.sidebar h1 { font-size:13px; padding:0 16px 16px; color: var(--accent); letter-spacing:.5px; }
+.sidebar nav a {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px; color: var(--text-dim); text-decoration: none;
+  font-size: 12px; transition: .15s;
+}
+.sidebar nav a:hover, .sidebar nav a.active { color: var(--text); background: rgba(59,130,246,.08); }
+/* ── Main ── */
+.main { margin-left: 200px; padding: 20px 28px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.topbar h2 { font-size: 16px; font-weight: 600; }
+.topbar .meta { font-size: 11px; color: var(--accent); background: rgba(59,130,246,.1); padding: 4px 10px; border-radius: 12px; }
+/* ── Stats ── */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--card); border:1px solid var(--border); border-radius:var(--radius); padding: 16px 18px; }
+.stat-card .label { font-size: 11px; color:var(--text-dim); margin-bottom: 4px; }
+.stat-card .value { font-size: 24px; font-weight: 700; }
+.stat-card .sub { font-size: 11px; color:var(--text-dim); margin-top: 2px; }
+/* ── Toolbar ── */
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+.toolbar input, .toolbar select {
+  background: var(--card); border:1px solid var(--border); border-radius:var(--radius);
+  padding: 6px 10px; color: var(--text); font-size: 12px; outline: none;
+}
+.toolbar input:focus, .toolbar select:focus { border-color: var(--accent); }
+.toolbar input { width: 200px; }
+.toolbar select { min-width: 110px; }
+.btn {
+  background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+  padding: 6px 14px; font-size: 12px; cursor: pointer; transition: .15s;
+}
+.btn:hover { background: var(--accent-dim); }
+.btn-outline { background: transparent; border:1px solid var(--border); color: var(--text); }
+.btn-outline:hover { border-color: var(--accent); }
+.spacer { flex:1; }
+/* ── Table ── */
+table { width:100%; border-collapse:collapse; background:var(--card); border-radius:var(--radius); overflow:hidden; border:1px solid var(--border); }
+th, td { padding: 8px 12px; text-align: left; font-size: 12px; }
+th { color: var(--text-dim); font-weight: 500; border-bottom:1px solid var(--border); background:rgba(0,0,0,.1); }
+td { border-bottom:1px solid rgba(36,52,71,.4); }
+tr:last-child td { border-bottom: none; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; }
+.status::before { content:''; width:6px; height:6px; border-radius:50%; display:inline-block; }
+.status.online::before { background: var(--green); }
+.status.offline::before { background: var(--text-dim); }
+.status.fault::before { background: var(--red); }
+/* ── Modal ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; justify-content: center; align-items: center; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--card); border:1px solid var(--border); border-radius: 8px; padding: 20px; width: 420px; }
+.modal h3 { margin-bottom: 14px; font-size: 15px; }
+.modal .field { margin-bottom: 10px; }
+.modal .field label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 3px; }
+.modal .field input, .modal .field select {
+  width: 100%; background: var(--bg); border:1px solid var(--border); border-radius:var(--radius);
+  padding: 7px 10px; color: var(--text); font-size: 12px; outline: none;
+}
+.modal .field input:focus { border-color: var(--accent); }
+.modal .actions { display:flex; gap:8px; justify-content: flex-end; margin-top: 16px; }
+.toast { position: fixed; top: 16px; right: 16px; padding: 8px 16px; border-radius: var(--radius); font-size: 12px; z-index: 200; opacity: 0; transition: .3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <h1>🔧 IoT 设备管理平台</h1>
+  <nav>
+    <a href="#" class="active">📡 设备管理</a>
+    <a href="#">📊 数据报表</a>
+    <a href="#">📋 审批流程</a>
+    <a href="#">📖 字典配置</a>
+    <a href="#">⚙️ 系统设置</a>
+  </nav>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <h2>设备列表</h2>
+    <div class="meta">⚡ Spring Boot 3.2 + MyBatis-Plus + H2 / MySQL</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><div class="label">设备总数</div><div class="value" id="statTotal">12</div><div class="sub">已注册设备</div></div>
+    <div class="stat-card"><div class="label">在线设备</div><div class="value" id="statOnline" style="color:var(--green)">8</div><div class="sub">正常运行中</div></div>
+    <div class="stat-card"><div class="label">今日数据量</div><div class="value" id="statData">3,847</div><div class="sub">条上报记录</div></div>
+    <div class="stat-card"><div class="label">活跃率</div><div class="value" id="statActive">67%</div><div class="sub">8/12 在线</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="searchInput" placeholder="搜索设备名称..." oninput="filterDevices()">
+    <select id="typeFilter" onchange="filterDevices()">
+      <option value="">全部类型</option><option value="TEMP_SENSOR">温度传感器</option>
+      <option value="HUM_SENSOR">湿度传感器</option><option value="MOTOR">电机</option>
+      <option value="CAMERA">摄像头</option><option value="GATEWAY">网关</option>
+    </select>
+    <select id="statusFilter" onchange="filterDevices()">
+      <option value="">全部状态</option><option value="ONLINE">在线</option>
+      <option value="OFFLINE">离线</option><option value="FAULT">故障</option>
+    </select>
+    <span class="spacer"></span>
+    <span style="font-size:11px;color:var(--text-dim)" id="recordCount">显示 12 条</span>
+    <button class="btn" onclick="openAddModal()">＋ 注册设备</button>
+    <button class="btn btn-outline" onclick="exportCSV()">⬇ 导出 CSV</button>
+  </div>
+
+  <table>
+    <thead><tr>
+      <th>设备编号</th><th>设备名称</th><th>类型</th><th>位置</th><th>状态</th><th>固件</th><th>操作</th>
+    </tr></thead>
+    <tbody id="deviceTable"></tbody>
+  </table>
+</main>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <h3>注册新设备</h3>
+    <div class="field"><label>设备编号</label><input type="text" id="addDeviceId" placeholder="如 TH-005"></div>
+    <div class="field"><label>设备名称</label><input type="text" id="addDeviceName" placeholder="如 温室5号传感器"></div>
+    <div class="field"><label>设备类型</label>
+      <select id="addDeviceType">
+        <option value="TEMP_SENSOR">温度传感器</option><option value="HUM_SENSOR">湿度传感器</option>
+        <option value="MOTOR">电机</option><option value="CAMERA">摄像头</option><option value="GATEWAY">网关</option>
+      </select>
+    </div>
+    <div class="field"><label>安装位置</label><input type="text" id="addLocation" placeholder="如 A区3号"></div>
+    <div class="actions">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn" onclick="addDevice()">确认注册</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MOCK_DEVICES = [
+  {id:1,deviceId:"TH-001",deviceName:"温室1号传感器",deviceType:"TEMP_SENSOR",location:"A区1号",status:"ONLINE",firmwareVer:"v2.1.3",createTime:"2025-11-15"},
+  {id:2,deviceId:"TH-002",deviceName:"仓库温湿度",deviceType:"HUM_SENSOR",location:"B区仓库",status:"ONLINE",firmwareVer:"v2.1.3",createTime:"2025-11-18"},
+  {id:3,deviceId:"MTR-001",deviceName:"传送带电机1",deviceType:"MOTOR",location:"C区产线",status:"ONLINE",firmwareVer:"v1.8.0",createTime:"2025-12-01"},
+  {id:4,deviceId:"MTR-002",deviceName:"搅拌电机",deviceType:"MOTOR",location:"C区产线",status:"FAULT",firmwareVer:"v1.8.0",createTime:"2025-12-03"},
+  {id:5,deviceId:"CAM-001",deviceName:"车间监控1号",deviceType:"CAMERA",location:"D区入口",status:"ONLINE",firmwareVer:"v3.0.1",createTime:"2026-01-05"},
+  {id:6,deviceId:"CAM-002",deviceName:"车间监控2号",deviceType:"CAMERA",location:"D区后门",status:"OFFLINE",firmwareVer:"v3.0.1",createTime:"2026-01-05"},
+  {id:7,deviceId:"TH-003",deviceName:"室外气象站",deviceType:"TEMP_SENSOR",location:"屋顶",status:"ONLINE",firmwareVer:"v2.2.0",createTime:"2026-01-20"},
+  {id:8,deviceId:"GW-001",deviceName:"主网关",deviceType:"GATEWAY",location:"机房",status:"ONLINE",firmwareVer:"v4.0.0",createTime:"2026-02-01"},
+  {id:9,deviceId:"TH-004",deviceName:"冷库传感器",deviceType:"TEMP_SENSOR",location:"冷库B",status:"ONLINE",firmwareVer:"v2.1.3",createTime:"2026-02-15"},
+  {id:10,deviceId:"MTR-003",deviceName:"水泵电机",deviceType:"MOTOR",location:"E区泵房",status:"OFFLINE",firmwareVer:"v1.9.1",createTime:"2026-03-01"},
+  {id:11,deviceId:"GW-002",deviceName:"备份网关",deviceType:"GATEWAY",location:"机房",status:"ONLINE",firmwareVer:"v4.0.0",createTime:"2026-03-10"},
+  {id:12,deviceId:"CAM-003",deviceName:"包装线监控",deviceType:"CAMERA",location:"F区包装",status:"FAULT",firmwareVer:"v3.0.2",createTime:"2026-04-01"},
+];
+const TYPE_MAP = {TEMP_SENSOR:'温度传感器',HUM_SENSOR:'湿度传感器',MOTOR:'电机',CAMERA:'摄像头',GATEWAY:'网关'};
+const STATUS_MAP = {ONLINE:'在线',OFFLINE:'离线',FAULT:'故障'};
+
+let devices = [...MOCK_DEVICES], nextId = 13;
+
+function render(list) {
+  document.getElementById('deviceTable').innerHTML = list.map(d => `
+    <tr>
+      <td><code style="color:var(--accent);font-size:11px">${d.deviceId}</code></td>
+      <td>${d.deviceName}</td>
+      <td>${TYPE_MAP[d.deviceType]}</td>
+      <td>${d.location}</td>
+      <td><span class="status ${d.status.toLowerCase()}">${STATUS_MAP[d.status]}</span></td>
+      <td style="color:var(--text-dim)">${d.firmwareVer}</td>
+      <td>
+        <button class="btn btn-outline" style="padding:3px 8px;font-size:11px" onclick="toggle(${d.id})">${d.status==='ONLINE'?'下线':'上线'}</button>
+        <button class="btn btn-outline" style="padding:3px 8px;font-size:11px;margin-left:4px;color:var(--red);border-color:var(--red)" onclick="remove(${d.id})">删除</button>
+      </td>
+    </tr>`).join('');
+  const online = list.filter(d=>d.status==='ONLINE').length;
+  document.getElementById('statTotal').textContent = list.length;
+  document.getElementById('statOnline').textContent = online;
+  document.getElementById('statActive').textContent = Math.round(online/Math.max(list.length,1)*100)+'%';
+  document.getElementById('recordCount').textContent = '显示 '+list.length+' 条';
+}
+
+function filterDevices() {
+  const s = document.getElementById('searchInput').value.toLowerCase();
+  const tp = document.getElementById('typeFilter').value;
+  const st = document.getElementById('statusFilter').value;
+  let filtered = devices.filter(d =>
+    (d.deviceName.toLowerCase().includes(s)||d.deviceId.toLowerCase().includes(s))
+    && (!tp||d.deviceType===tp) && (!st||d.status===st)
+  );
+  render(filtered);
+}
+
+function openAddModal() { document.getElementById('addModal').classList.add('active'); }
+function closeModal() {
+  document.getElementById('addModal').classList.remove('active');
+  ['addDeviceId','addDeviceName','addLocation'].forEach(id => document.getElementById(id).value='');
+}
+function addDevice() {
+  const di=document.getElementById('addDeviceId').value.trim(), dn=document.getElementById('addDeviceName').value.trim();
+  const dt=document.getElementById('addDeviceType').value, lo=document.getElementById('addLocation').value.trim();
+  if(!di||!dn) return showToast('请填写设备编号和名称','err');
+  if(devices.find(d=>d.deviceId===di)) return showToast('设备编号已存在','err');
+  devices.unshift({id:nextId++,deviceId:di,deviceName:dn,deviceType:dt,location:lo,status:'ONLINE',firmwareVer:'v1.0.0',createTime:new Date().toISOString().split('T')[0]});
+  closeModal(); filterDevices(); showToast('✅ 设备注册成功');
+}
+function toggle(id) {
+  const d=devices.find(d=>d.id===id); if(!d) return;
+  d.status = d.status==='ONLINE'?'OFFLINE':'ONLINE';
+  filterDevices(); showToast(d.deviceId+' → '+STATUS_MAP[d.status]);
+}
+function remove(id) {
+  devices = devices.filter(d=>d.id!==id);
+  filterDevices(); showToast('🗑 设备已删除');
+}
+function exportCSV() {
+  const header='\uFEFF设备编号,设备名称,类型,位置,状态,固件版本,注册日期\n';
+  const rows = (document.getElementById('searchInput').value||document.getElementById('typeFilter').value||document.getElementById('statusFilter').value
+    ? devices.filter(d=>{
+        const s=document.getElementById('searchInput').value.toLowerCase();
+        const tp=document.getElementById('typeFilter').value;
+        const st=document.getElementById('statusFilter').value;
+        return (d.deviceName.toLowerCase().includes(s)||d.deviceId.toLowerCase().includes(s)) && (!tp||d.deviceType===tp) && (!st||d.status===st);
+      })
+    : devices
+  ).map(d=>`${d.deviceId},${d.deviceName},${TYPE_MAP[d.deviceType]},${d.location},${STATUS_MAP[d.status]},${d.firmwareVer},${d.createTime}`).join('\n');
+  const blob = new Blob([header+rows],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`设备清单_${new Date().toISOString().split('T')[0]}.csv`; a.click();
+  showToast('⬇ CSV 导出完成');
+}
+function showToast(msg,tp) {
+  const t=document.getElementById('toast'); t.textContent=msg;
+  t.style.background=tp==='err'?'var(--red)':'var(--green)'; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+render(devices);
+</script>
+</body>
+</html>

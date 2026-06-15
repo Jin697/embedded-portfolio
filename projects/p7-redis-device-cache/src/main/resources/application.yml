@@ -1,0 +1,15 @@
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  cache:
+    type: redis
+    redis:
+      time-to-live: 60000  # 1 min
+  datasource:
+    url: jdbc:mysql://localhost:3306/iot_devices
+    username: root
+    password: root
+server:
+  port: 8081
